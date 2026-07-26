@@ -1,17 +1,17 @@
-export interface EmployeeUser {
+export interface DeliveryUser {
   id: string;
   fullName: string;
   phone: string;
-  jobTitle: string;
-  hourlyRate: number;
-  standardDailyHours: number;
-  annualLeaveDays: number;
+  city?: string;
+  vehicleType?: string;
   status: string;
-  role: 'EMPLOYEE';
-  kind: 'employee';
+  totalDeliveries?: number;
+  totalFeesEarned?: number;
+  role: 'DELIVERY';
+  kind: 'delivery';
 }
 
 export interface AuthResponse {
   accessToken: string;
-  user: EmployeeUser;
+  user: DeliveryUser;
 }

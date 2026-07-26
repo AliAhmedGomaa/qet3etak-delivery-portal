@@ -11,7 +11,7 @@ import { BrandingService } from '../../core/branding/branding.service';
 import { ThemeService } from '../../core/theme/theme.service';
 
 @Component({
-  selector: 'app-employee-login',
+  selector: 'app-delivery-login',
   imports: [FormsModule],
   template: `
     <section class="login" dir="rtl">
@@ -28,7 +28,7 @@ import { ThemeService } from '../../core/theme/theme.service';
           <img class="logo" [src]="logo" alt="" />
         }
         <h1>{{ branding.branding().appName }}</h1>
-        <p>بوابة الموظف — سجّل الدخول لعرض راتبك وساعاتك وإجازاتك</p>
+        <p>بوابة المندوب — سجّل الدخول لعرض طلباتك وتأكيد التسليم</p>
         @if (error()) {
           <p class="err">{{ error() }}</p>
         }
@@ -140,7 +140,7 @@ import { ThemeService } from '../../core/theme/theme.service';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class EmployeeLogin {
+export class DeliveryLogin {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   protected readonly branding = inject(BrandingService);
@@ -160,7 +160,7 @@ export class EmployeeLogin {
     this.auth.login(this.phone.trim(), this.password).subscribe({
       next: () => {
         this.busy.set(false);
-        void this.router.navigateByUrl('/home');
+        void this.router.navigateByUrl('/earnings');
       },
       error: (err: { error?: { message?: string } }) => {
         this.busy.set(false);

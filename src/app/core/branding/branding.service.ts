@@ -45,7 +45,7 @@ export class BrandingService {
     root.style.setProperty('--brand', dark ? '#e2e8f0' : data.brandColor);
 
     const titleBase = data.appName?.trim() || DEFAULT_BRANDING.appName;
-    document.title = `بوابة الموظف · ${titleBase}`;
+    document.title = `بوابة المندوب · ${titleBase}`;
 
     const icon = data.faviconUrl || data.logoUrl;
     if (icon) this.setFavicon(icon);

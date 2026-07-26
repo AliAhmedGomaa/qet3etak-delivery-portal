@@ -1,47 +1,51 @@
 import { Routes } from '@angular/router';
-import { employeeAuthGuard, employeeGuestGuard } from './core/auth/auth.guards';
+import { deliveryAuthGuard, deliveryGuestGuard } from './core/auth/auth.guards';
 
 export const routes: Routes = [
   {
     path: 'login',
-    canActivate: [employeeGuestGuard],
+    canActivate: [deliveryGuestGuard],
     loadComponent: () =>
-      import('./features/login/employee-login').then((m) => m.EmployeeLogin),
+      import('./features/login/delivery-login').then((m) => m.DeliveryLogin),
   },
   {
     path: '',
-    canActivate: [employeeAuthGuard],
+    canActivate: [deliveryAuthGuard],
     loadComponent: () =>
-      import('./layout/employee-shell').then((m) => m.EmployeeShell),
+      import('./layout/delivery-shell').then((m) => m.DeliveryShell),
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'home' },
+      { path: '', pathMatch: 'full', redirectTo: 'earnings' },
       {
-        path: 'home',
+        path: 'earnings',
         loadComponent: () =>
-          import('./features/home/employee-home').then((m) => m.EmployeeHome),
-      },
-      {
-        path: 'attendance',
-        loadComponent: () =>
-          import('./features/attendance/employee-attendance').then(
-            (m) => m.EmployeeAttendance,
+          import('./features/earnings/delivery-earnings').then(
+            (m) => m.DeliveryEarningsPage,
           ),
       },
       {
-        path: 'vacations',
+        path: 'orders',
         loadComponent: () =>
-          import('./features/vacations/employee-vacations').then(
-            (m) => m.EmployeeVacations,
+          import('./features/orders/delivery-orders').then(
+            (m) => m.DeliveryOrdersPage,
+          ),
+        data: { tab: 'active' },
+      },
+      {
+        path: 'orders/:id',
+        loadComponent: () =>
+          import('./features/orders/delivery-order-detail').then(
+            (m) => m.DeliveryOrderDetailPage,
           ),
       },
       {
-        path: 'adjustments',
+        path: 'history',
         loadComponent: () =>
-          import('./features/adjustments/employee-adjustments').then(
-            (m) => m.EmployeeAdjustments,
+          import('./features/orders/delivery-orders').then(
+            (m) => m.DeliveryOrdersPage,
           ),
+        data: { tab: 'delivered' },
       },
     ],
   },
-  { path: '**', redirectTo: 'home' },
+  { path: '**', redirectTo: 'earnings' },
 ];

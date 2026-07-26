@@ -3,17 +3,17 @@ import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Observable, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { AuthResponse, EmployeeUser } from './auth.models';
+import { AuthResponse, DeliveryUser } from './auth.models';
 
-const TOKEN_KEY = 'qet3etak.employee.token';
-const USER_KEY = 'qet3etak.employee.user';
+const TOKEN_KEY = 'qet3etak.delivery.token';
+const USER_KEY = 'qet3etak.delivery.user';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
 
-  private readonly userSignal = signal<EmployeeUser | null>(this.readUser());
+  private readonly userSignal = signal<DeliveryUser | null>(this.readUser());
   private readonly tokenSignal = signal<string | null>(this.readToken());
 
   readonly user = this.userSignal.asReadonly();
@@ -22,7 +22,7 @@ export class AuthService {
 
   login(phone: string, password: string): Observable<AuthResponse> {
     return this.http
-      .post<AuthResponse>(`${environment.apiUrl}/auth/employee/login`, {
+      .post<AuthResponse>(`${environment.apiUrl}/auth/delivery/login`, {
         phone,
         password,
       })
@@ -57,10 +57,10 @@ export class AuthService {
     }
   }
 
-  private readUser(): EmployeeUser | null {
+  private readUser(): DeliveryUser | null {
     try {
       const raw = localStorage.getItem(USER_KEY);
-      return raw ? (JSON.parse(raw) as EmployeeUser) : null;
+      return raw ? (JSON.parse(raw) as DeliveryUser) : null;
     } catch {
       return null;
     }

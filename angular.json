@@ -7,7 +7,7 @@
   },
   "newProjectRoot": "projects",
   "projects": {
-    "employee-portal": {
+    "delivery-portal": {
       "projectType": "application",
       "schematics": {
         "@schematics/angular:component": {
@@ -103,10 +103,10 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "employee-portal:build:production"
+              "buildTarget": "delivery-portal:build:production"
             },
             "development": {
-              "buildTarget": "employee-portal:build:development"
+              "buildTarget": "delivery-portal:build:development"
             }
           },
           "defaultConfiguration": "development"

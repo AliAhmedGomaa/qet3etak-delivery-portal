@@ -1,8 +1,9 @@
 {
+  "gcm_sender_id": "103953800507",
   "id": "/",
-  "name": "بوابة الموظف · قطع غيار",
-  "short_name": "الموظف",
-  "description": "راتب، ساعات عمل، إجازات ومكافآت للموظفين",
+  "name": "بوابة المندوب · قطع غيار",
+  "short_name": "المندوب",
+  "description": "طلبات التوصيل وتأكيد التسليم للمندوبين",
   "lang": "ar",
   "dir": "rtl",
   "display": "standalone",
@@ -42,15 +43,15 @@
   ],
   "shortcuts": [
     {
-      "name": "راتبي",
-      "short_name": "راتب",
-      "url": "/home?source=pwa",
+      "name": "أرباحي",
+      "short_name": "أرباح",
+      "url": "/earnings?source=pwa",
       "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
-      "name": "إجازاتي",
-      "short_name": "إجازة",
-      "url": "/vacations?source=pwa",
+      "name": "طلباتي",
+      "short_name": "طلبات",
+      "url": "/orders?source=pwa",
       "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
