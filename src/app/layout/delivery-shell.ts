@@ -4,7 +4,7 @@ import {
   afterNextRender,
   inject,
 } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../core/auth/auth.service';
 import { BrandingService } from '../core/branding/branding.service';
 import { ThemeService } from '../core/theme/theme.service';
@@ -23,8 +23,20 @@ export class DeliveryShell {
   protected readonly branding = inject(BrandingService);
   protected readonly theme = inject(ThemeService);
   protected readonly push = inject(PushNotificationService);
+  private readonly router = inject(Router);
 
   constructor() {
-    afterNextRender(() => this.push.listenForPush());
+    afterNextRender(() => {
+      this.auth.refreshMe().subscribe({
+        next: () => {
+          if (!this.auth.isActive()) {
+            void this.router.navigateByUrl('/inactive');
+            return;
+          }
+          this.push.listenForPush();
+        },
+        error: () => this.push.listenForPush(),
+      });
+    });
   }
 }

@@ -1,5 +1,9 @@
 import { Routes } from '@angular/router';
-import { deliveryAuthGuard, deliveryGuestGuard } from './core/auth/auth.guards';
+import {
+  deliveryAuthGuard,
+  deliveryGuestGuard,
+  deliveryInactiveGuard,
+} from './core/auth/auth.guards';
 
 export const routes: Routes = [
   {
@@ -7,6 +11,14 @@ export const routes: Routes = [
     canActivate: [deliveryGuestGuard],
     loadComponent: () =>
       import('./features/login/delivery-login').then((m) => m.DeliveryLogin),
+  },
+  {
+    path: 'inactive',
+    canActivate: [deliveryInactiveGuard],
+    loadComponent: () =>
+      import('./features/inactive/account-inactive').then(
+        (m) => m.AccountInactivePage,
+      ),
   },
   {
     path: '',
