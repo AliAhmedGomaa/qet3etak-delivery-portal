@@ -6,7 +6,7 @@
     <base href="/" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1, viewport-fit=cover"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
     />
     <meta name="theme-color" content="#10b880" />
     <meta name="description" content="بوابة المندوب — طلبات التوصيل وتأكيد التسليم" />
@@ -53,5 +53,9 @@
   <body>
     <app-root></app-root>
     <noscript>يرجى تفعيل JavaScript لمتابعة استخدام التطبيق.</noscript>
+    <script>
+      document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
+      document.addEventListener('gesturechange', function (e) { e.preventDefault(); }, { passive: false });
+    </script>
   </body>
 </html>
