@@ -28,10 +28,11 @@ import { ThemeService } from '../../core/theme/theme.service';
           <img class="logo" [src]="logo" alt="" />
         }
         <h1>{{ branding.branding().appName }}</h1>
-        <p>بوابة المندوب — سجّل الدخول لعرض طلباتك وتأكيد التسليم</p>
+        <p>بوابة المندوب — سجّل الدخول داخل موقع العمل فقط</p>
         @if (error()) {
           <p class="err">{{ error() }}</p>
         }
+        <p class="hint">سيتم طلب إذن الموقع للتأكد أنك داخل نطاق العمل.</p>
         <label>
           رقم الجوال
           <input type="tel" dir="ltr" [(ngModel)]="phone" autocomplete="username" />
@@ -136,6 +137,10 @@ import { ThemeService } from '../../core/theme/theme.service';
         padding: 0.65rem 0.8rem;
         border-radius: 0.65rem;
       }
+      .hint {
+        font-size: 0.8rem;
+        color: var(--ink-muted, #64748b);
+      }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -164,9 +169,26 @@ export class DeliveryLogin {
           this.auth.isActive() ? '/earnings' : '/inactive',
         );
       },
-      error: (err: { error?: { message?: string } }) => {
+      error: (err: {
+        code?: number;
+        message?: string;
+        error?: { message?: string | string[] };
+      }) => {
         this.busy.set(false);
-        this.error.set(err.error?.message || 'فشل تسجيل الدخول');
+        if (err?.code === 1) {
+          this.error.set('يجب السماح بالوصول للموقع لتسجيل الدخول');
+          return;
+        }
+        if (err?.code === 2 || err?.code === 3) {
+          this.error.set('تعذر تحديد موقعك. تأكد من تفعيل GPS وحاول مجدداً');
+          return;
+        }
+        const msg = err.error?.message;
+        this.error.set(
+          Array.isArray(msg)
+            ? msg.join('، ')
+            : msg || err.message || 'فشل تسجيل الدخول',
+        );
       },
     });
   }

@@ -7,6 +7,7 @@ import {
 } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { compressImageForUpload } from '../../core/media/compress-image';
 import {
   DeliveryOrder,
   DeliveryOrdersApiService,
@@ -79,17 +80,45 @@ import {
           </ul>
         </section>
 
-        @if (o.status !== 'DELIVERED') {
+        @if (o.status === 'RECEIVED') {
+          <button
+            type="button"
+            class="ship"
+            [disabled]="busy()"
+            (click)="confirmShip()"
+          >
+            {{ busy() ? 'جارٍ التحديث…' : 'بدء الشحن' }}
+          </button>
+        }
+
+        @if (o.status === 'SHIPPED') {
+          <label class="photo">
+            <span>صورة إثبات التسليم (مطلوبة)</span>
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              (change)="onPhotoSelected($event)"
+            />
+          </label>
+          @if (photoPreview()) {
+            <img class="preview" [src]="photoPreview()!" alt="معاينة صورة التسليم" />
+          }
           <button
             type="button"
             class="deliver"
-            [disabled]="busy()"
+            [disabled]="busy() || !photoFile()"
             (click)="confirmDeliver()"
           >
-            {{ busy() ? 'جارٍ التأكيد…' : 'تأكيد التسليم' }}
+            {{ busy() ? 'جارٍ التأكيد…' : 'تأكيد التسليم بالصورة' }}
           </button>
-        } @else {
+        }
+
+        @if (o.status === 'DELIVERED') {
           <p class="done">تم تسليم هذا الطلب</p>
+          @if (o.deliveryPhotoUrl) {
+            <img class="preview" [src]="o.deliveryPhotoUrl" alt="صورة التسليم" />
+          }
         }
 
         @if (actionError()) {
@@ -206,6 +235,23 @@ import {
       font-style: normal;
       font-weight: 800;
     }
+    .photo {
+      display: grid;
+      gap: 0.45rem;
+      font-weight: 700;
+      font-size: 0.9rem;
+    }
+    .photo input {
+      font: inherit;
+    }
+    .preview {
+      width: 100%;
+      max-height: 16rem;
+      object-fit: cover;
+      border-radius: 0.85rem;
+      border: 1px solid var(--border);
+    }
+    .ship,
     .deliver {
       position: sticky;
       bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
@@ -220,6 +266,10 @@ import {
       cursor: pointer;
       box-shadow: 0 8px 24px color-mix(in srgb, var(--accent) 35%, transparent);
     }
+    .ship {
+      background: #0f766e;
+    }
+    .ship:disabled,
     .deliver:disabled {
       opacity: 0.65;
     }
@@ -242,6 +292,7 @@ import {
       text-align: center;
     }
     @media (min-width: 900px) {
+      .ship,
       .deliver {
         position: static;
         max-width: 20rem;
@@ -260,6 +311,8 @@ export class DeliveryOrderDetailPage implements OnInit {
   protected readonly error = signal<string | null>(null);
   protected readonly actionError = signal<string | null>(null);
   protected readonly busy = signal(false);
+  protected readonly photoFile = signal<File | null>(null);
+  protected readonly photoPreview = signal<string | null>(null);
 
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
@@ -289,21 +342,55 @@ export class DeliveryOrderDetailPage implements OnInit {
     return method || '—';
   }
 
-  protected confirmDeliver(): void {
+  protected onPhotoSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    this.photoFile.set(file);
+    if (this.photoPreview()) URL.revokeObjectURL(this.photoPreview()!);
+    this.photoPreview.set(file ? URL.createObjectURL(file) : null);
+  }
+
+  protected confirmShip(): void {
     const o = this.order();
     if (!o || this.busy()) return;
-    if (!confirm(`تأكيد تسليم الطلب ${o.orderNumber}؟`)) return;
+    if (!confirm(`تأكيد شحن الطلب ${o.orderNumber}؟`)) return;
     this.busy.set(true);
     this.actionError.set(null);
-    this.api.markDelivered(o.id).subscribe({
+    this.api.markShipped(o.id).subscribe({
       next: (updated) => {
         this.order.set(updated);
         this.busy.set(false);
       },
       error: (err: { error?: { message?: string } }) => {
         this.busy.set(false);
-        this.actionError.set(err.error?.message || 'تعذر تأكيد التسليم');
+        this.actionError.set(err.error?.message || 'تعذر تحديث حالة الشحن');
       },
     });
+  }
+
+  protected async confirmDeliver(): Promise<void> {
+    const o = this.order();
+    const file = this.photoFile();
+    if (!o || !file || this.busy()) return;
+    if (!confirm(`تأكيد تسليم الطلب ${o.orderNumber} مع الصورة؟`)) return;
+    this.busy.set(true);
+    this.actionError.set(null);
+    try {
+      const compressed = await compressImageForUpload(file);
+      this.api.markDelivered(o.id, compressed).subscribe({
+        next: (updated) => {
+          this.order.set(updated);
+          this.busy.set(false);
+          this.photoFile.set(null);
+        },
+        error: (err: { error?: { message?: string } }) => {
+          this.busy.set(false);
+          this.actionError.set(err.error?.message || 'تعذر تأكيد التسليم');
+        },
+      });
+    } catch {
+      this.busy.set(false);
+      this.actionError.set('تعذر تجهيز الصورة');
+    }
   }
 }

@@ -14,6 +14,7 @@ export interface DeliveryEarnings {
   percentRate: number;
   baseFee: number;
   perItemFee: number;
+  hourlyRate?: number;
   feeSummary: string;
   month: string;
   lifetimeDeliveries: number;
@@ -21,6 +22,8 @@ export interface DeliveryEarnings {
   monthDeliveries: number;
   monthFeesEarned: number;
   monthOrderTotal: number;
+  monthHoursWorked?: number;
+  monthShifts?: number;
   activeOrders: number;
   pendingFees: number;
   recentDeliveries: Array<{
@@ -29,6 +32,7 @@ export interface DeliveryEarnings {
     shopName: string;
     total: number;
     deliveryFee: number;
+    deliveryPhotoUrl?: string;
     deliveredAt?: string;
   }>;
 }

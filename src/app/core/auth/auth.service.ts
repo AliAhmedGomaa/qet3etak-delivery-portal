@@ -1,12 +1,26 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { Observable, tap } from 'rxjs';
+import { Observable, from, switchMap, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthResponse, DeliveryUser } from './auth.models';
 
 const TOKEN_KEY = 'qet3etak.delivery.token';
 const USER_KEY = 'qet3etak.delivery.user';
+
+export function getCurrentPosition(): Promise<GeolocationPosition> {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) {
+      reject(new Error('المتصفح لا يدعم تحديد الموقع'));
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(resolve, reject, {
+      enableHighAccuracy: true,
+      timeout: 20000,
+      maximumAge: 0,
+    });
+  });
+}
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -22,12 +36,20 @@ export class AuthService {
   readonly isActive = computed(() => this.userSignal()?.status === 'ACTIVE');
 
   login(phone: string, password: string): Observable<AuthResponse> {
-    return this.http
-      .post<AuthResponse>(`${environment.apiUrl}/auth/delivery/login`, {
-        phone,
-        password,
-      })
-      .pipe(tap((res) => this.persistSession(res)));
+    return from(getCurrentPosition()).pipe(
+      switchMap((pos) =>
+        this.http.post<AuthResponse>(
+          `${environment.apiUrl}/auth/delivery/login`,
+          {
+            phone,
+            password,
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+          },
+        ),
+      ),
+      tap((res) => this.persistSession(res)),
+    );
   }
 
   refreshMe(): Observable<DeliveryUser> {

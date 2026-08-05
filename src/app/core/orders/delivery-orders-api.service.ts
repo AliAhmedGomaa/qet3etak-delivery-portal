@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Paginated } from '../pagination';
 
-export type OrderStatus = 'RECEIVED' | 'PREPARING' | 'SHIPPED' | 'DELIVERED';
+export type OrderStatus = 'RECEIVED' | 'SHIPPED' | 'DELIVERED';
 
 export interface DeliveryOrderItem {
   productId?: string;
@@ -27,6 +27,8 @@ export interface DeliveryOrder {
   total: number;
   deliveryFee?: number;
   deliveryGuyName?: string;
+  deliveryPhotoUrl?: string;
+  deliveredAt?: string;
   notes?: string;
   createdAt?: string;
   updatedAt?: string;
@@ -35,7 +37,6 @@ export interface DeliveryOrder {
 
 export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
   RECEIVED: 'مستلم',
-  PREPARING: 'قيد التجهيز',
   SHIPPED: 'تم الشحن',
   DELIVERED: 'تم التسليم',
 };
@@ -61,9 +62,18 @@ export class DeliveryOrdersApiService {
     return this.http.get<DeliveryOrder>(`${this.base}/${id}`);
   }
 
-  markDelivered(id: string, note?: string): Observable<DeliveryOrder> {
-    return this.http.patch<DeliveryOrder>(`${this.base}/${id}/deliver`, {
-      note,
-    });
+  markShipped(id: string, note?: string): Observable<DeliveryOrder> {
+    return this.http.patch<DeliveryOrder>(`${this.base}/${id}/ship`, { note });
+  }
+
+  markDelivered(
+    id: string,
+    photo: File,
+    note?: string,
+  ): Observable<DeliveryOrder> {
+    const form = new FormData();
+    form.append('photo', photo);
+    if (note?.trim()) form.append('note', note.trim());
+    return this.http.patch<DeliveryOrder>(`${this.base}/${id}/deliver`, form);
   }
 }

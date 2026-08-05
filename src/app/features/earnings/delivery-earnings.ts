@@ -5,7 +5,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
@@ -13,23 +13,52 @@ import {
   DeliveryEarningsApiService,
   currentYearMonth,
 } from '../../core/orders/delivery-earnings-api.service';
+import {
+  DeliveryShift,
+  DeliveryShiftsApiService,
+} from '../../core/orders/delivery-shifts-api.service';
 import { PushNotificationService } from '../../core/push/push-notification.service';
 
 @Component({
   selector: 'app-delivery-earnings',
-  imports: [CurrencyPipe, DatePipe, FormsModule, RouterLink],
+  imports: [CurrencyPipe, DatePipe, DecimalPipe, FormsModule, RouterLink],
   template: `
     <section class="page safe-area-page" dir="rtl">
       <header>
         <div>
           <h1>أرباحي</h1>
-          <p>ملخص أجرة التوصيل والتوصيلات</p>
+          <p>ملخص أجرة التوصيل وساعات العمل</p>
         </div>
         <label>
           الشهر
           <input type="month" [ngModel]="month()" (ngModelChange)="onMonth($event)" />
         </label>
       </header>
+
+      <article class="shift">
+        <div>
+          <strong>تسجيل الحضور</strong>
+          <span>
+            @if (activeShift(); as s) {
+              بدأت الساعة {{ s.clockInAt | date: 'HH:mm' }}
+            } @else {
+              سجّل دخولك من موقع العمل لبدء احتساب الساعات
+            }
+          </span>
+        </div>
+        <button type="button" [disabled]="shiftBusy()" (click)="toggleShift()">
+          {{
+            shiftBusy()
+              ? '…'
+              : activeShift()
+                ? 'تسجيل انصراف'
+                : 'تسجيل حضور'
+          }}
+        </button>
+        @if (shiftError()) {
+          <p class="err">{{ shiftError() }}</p>
+        }
+      </article>
 
       @if (!push.enabled() && push.supported()) {
         <button type="button" class="nudge" (click)="push.enable()">
@@ -56,17 +85,28 @@ import { PushNotificationService } from '../../core/push/push-notification.servi
             <span>أرباح {{ d.month }}</span>
             <strong>{{ d.monthFeesEarned | currency: 'EGP':'symbol-narrow':'1.2-2' }}</strong>
           </article>
-          <article>
-            <span>توصيلات الشهر</span>
-            <strong>{{ d.monthDeliveries }}</strong>
-          </article>
+          @if (d.feeModel === 'HOURLY') {
+            <article>
+              <span>ساعات الشهر</span>
+              <strong>{{ d.monthHoursWorked ?? 0 | number: '1.0-2' }}</strong>
+            </article>
+            <article>
+              <span>ورديات الشهر</span>
+              <strong>{{ d.monthShifts ?? 0 }}</strong>
+            </article>
+          } @else {
+            <article>
+              <span>توصيلات الشهر</span>
+              <strong>{{ d.monthDeliveries }}</strong>
+            </article>
+            <article>
+              <span>أتعاب معلّقة</span>
+              <strong>{{ d.pendingFees | currency: 'EGP':'symbol-narrow':'1.0-2' }}</strong>
+            </article>
+          }
           <article>
             <span>طلبات نشطة</span>
             <strong>{{ d.activeOrders }}</strong>
-          </article>
-          <article>
-            <span>أتعاب معلّقة</span>
-            <strong>{{ d.pendingFees | currency: 'EGP':'symbol-narrow':'1.0-2' }}</strong>
           </article>
           <article>
             <span>إجمالي التوصيلات</span>
@@ -91,7 +131,9 @@ import { PushNotificationService } from '../../core/push/push-notification.servi
                       <strong dir="ltr">{{ row.orderNumber }}</strong>
                       <span>{{ row.shopName }}</span>
                     </div>
-                    <em>{{ row.deliveryFee | currency: 'EGP':'symbol-narrow':'1.0-2' }}</em>
+                    @if (d.feeModel !== 'HOURLY') {
+                      <em>{{ row.deliveryFee | currency: 'EGP':'symbol-narrow':'1.0-2' }}</em>
+                    }
                     @if (row.deliveredAt) {
                       <small>{{ row.deliveredAt | date: 'dd/MM HH:mm' }}</small>
                     }
@@ -140,6 +182,41 @@ import { PushNotificationService } from '../../core/push/push-notification.servi
       font: inherit;
       background: var(--input-bg);
       color: var(--ink);
+    }
+    .shift {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 1rem;
+      padding: 0.9rem;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 0.65rem;
+      align-items: center;
+    }
+    .shift strong {
+      display: block;
+    }
+    .shift span {
+      color: var(--ink-muted);
+      font-size: 0.85rem;
+    }
+    .shift button {
+      min-height: 2.6rem;
+      border: 0;
+      border-radius: 0.75rem;
+      padding: 0 0.9rem;
+      background: var(--accent);
+      color: #fff;
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .shift button:disabled {
+      opacity: 0.65;
+    }
+    .shift .err {
+      grid-column: 1 / -1;
+      margin: 0;
     }
     .nudge {
       border: 1.5px dashed color-mix(in srgb, var(--accent) 50%, var(--border));
@@ -269,20 +346,65 @@ import { PushNotificationService } from '../../core/push/push-notification.servi
 })
 export class DeliveryEarningsPage implements OnInit {
   private readonly api = inject(DeliveryEarningsApiService);
+  private readonly shiftsApi = inject(DeliveryShiftsApiService);
   protected readonly push = inject(PushNotificationService);
 
   protected readonly data = signal<DeliveryEarnings | null>(null);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly month = signal(currentYearMonth());
+  protected readonly activeShift = signal<DeliveryShift | null>(null);
+  protected readonly shiftBusy = signal(false);
+  protected readonly shiftError = signal<string | null>(null);
 
   ngOnInit(): void {
     this.load();
+    this.loadShift();
   }
 
   protected onMonth(value: string): void {
     this.month.set(value);
     this.load();
+  }
+
+  protected toggleShift(): void {
+    if (this.shiftBusy()) return;
+    this.shiftBusy.set(true);
+    this.shiftError.set(null);
+    const req$ = this.activeShift()
+      ? this.shiftsApi.clockOut()
+      : this.shiftsApi.clockIn();
+    req$.subscribe({
+      next: (shift) => {
+        this.shiftBusy.set(false);
+        this.activeShift.set(shift.clockOutAt ? null : shift);
+        this.load();
+      },
+      error: (err: {
+        code?: number;
+        error?: { message?: string | string[] };
+        message?: string;
+      }) => {
+        this.shiftBusy.set(false);
+        if (err?.code === 1) {
+          this.shiftError.set('يجب السماح بالوصول للموقع');
+          return;
+        }
+        const msg = err.error?.message;
+        this.shiftError.set(
+          Array.isArray(msg)
+            ? msg.join('، ')
+            : msg || err.message || 'تعذر تحديث الحضور',
+        );
+      },
+    });
+  }
+
+  private loadShift(): void {
+    this.shiftsApi.active().subscribe({
+      next: (s) => this.activeShift.set(s),
+      error: () => this.activeShift.set(null),
+    });
   }
 
   private load(): void {
