@@ -16,10 +16,13 @@ import {
   DeliveryOrdersApiService,
   ORDER_STATUS_LABEL,
 } from '../../core/orders/delivery-orders-api.service';
+import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
+
+type PendingAction = 'ship' | 'deliver' | null;
 
 @Component({
   selector: 'app-delivery-order-detail',
-  imports: [RouterLink],
+  imports: [RouterLink, ConfirmDialog],
   template: `
     <section class="page safe-area-page" dir="rtl">
       <a routerLink="/orders" class="back">← رجوع للطلبات</a>
@@ -145,6 +148,17 @@ import {
           <p class="err">{{ actionError() }}</p>
         }
       }
+
+      <app-confirm-dialog
+        [open]="!!pendingAction()"
+        [title]="pendingTitle()"
+        [message]="pendingMessage()"
+        [confirmLabel]="pendingConfirmLabel()"
+        [busyLabel]="pendingBusyLabel()"
+        [busy]="busy()"
+        (confirmed)="onConfirmAction()"
+        (cancelled)="cancelPending()"
+      />
     </section>
   `,
   styles: `
@@ -371,6 +385,33 @@ export class DeliveryOrderDetailPage implements OnInit {
   protected readonly busy = signal(false);
   protected readonly photoFile = signal<File | null>(null);
   protected readonly photoPreview = signal<string | null>(null);
+  protected readonly pendingAction = signal<PendingAction>(null);
+
+  protected pendingTitle(): string {
+    return this.pendingAction() === 'deliver' ? 'تأكيد التسليم' : 'تأكيد الشحن';
+  }
+
+  protected pendingMessage(): string {
+    const o = this.order();
+    if (!o) return '';
+    if (this.pendingAction() === 'deliver') {
+      return `تأكيد تسليم الطلب ${o.orderNumber} مع الصورة؟`;
+    }
+    return `تأكيد شحن الطلب ${o.orderNumber}؟`;
+  }
+
+  protected pendingConfirmLabel(): string {
+    return this.pendingAction() === 'deliver' ? 'تأكيد التسليم' : 'بدء الشحن';
+  }
+
+  protected pendingBusyLabel(): string {
+    return this.pendingAction() === 'deliver' ? 'جارٍ التأكيد…' : 'جارٍ التحديث…';
+  }
+
+  protected cancelPending(): void {
+    if (this.busy()) return;
+    this.pendingAction.set(null);
+  }
 
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
@@ -440,26 +481,50 @@ export class DeliveryOrderDetailPage implements OnInit {
   protected confirmShip(): void {
     const o = this.order();
     if (!o || this.busy()) return;
-    if (!confirm(`تأكيد شحن الطلب ${o.orderNumber}؟`)) return;
+    this.pendingAction.set('ship');
+  }
+
+  protected confirmDeliver(): void {
+    const o = this.order();
+    const file = this.photoFile();
+    if (!o || !file || this.busy()) return;
+    this.pendingAction.set('deliver');
+  }
+
+  protected onConfirmAction(): void {
+    const action = this.pendingAction();
+    if (action === 'ship') {
+      this.runShip();
+      return;
+    }
+    if (action === 'deliver') {
+      void this.runDeliver();
+    }
+  }
+
+  private runShip(): void {
+    const o = this.order();
+    if (!o || this.busy()) return;
     this.busy.set(true);
     this.actionError.set(null);
     this.api.markShipped(o.id).subscribe({
       next: (updated) => {
         this.order.set(updated);
         this.busy.set(false);
+        this.pendingAction.set(null);
       },
       error: (err: { error?: { message?: string } }) => {
         this.busy.set(false);
+        this.pendingAction.set(null);
         this.actionError.set(err.error?.message || 'تعذر تحديث حالة الشحن');
       },
     });
   }
 
-  protected async confirmDeliver(): Promise<void> {
+  private async runDeliver(): Promise<void> {
     const o = this.order();
     const file = this.photoFile();
     if (!o || !file || this.busy()) return;
-    if (!confirm(`تأكيد تسليم الطلب ${o.orderNumber} مع الصورة؟`)) return;
     this.busy.set(true);
     this.actionError.set(null);
     try {
@@ -468,15 +533,18 @@ export class DeliveryOrderDetailPage implements OnInit {
         next: (updated) => {
           this.order.set(updated);
           this.busy.set(false);
+          this.pendingAction.set(null);
           this.photoFile.set(null);
         },
         error: (err: { error?: { message?: string } }) => {
           this.busy.set(false);
+          this.pendingAction.set(null);
           this.actionError.set(err.error?.message || 'تعذر تأكيد التسليم');
         },
       });
     } catch {
       this.busy.set(false);
+      this.pendingAction.set(null);
       this.actionError.set('تعذر تجهيز الصورة');
     }
   }
