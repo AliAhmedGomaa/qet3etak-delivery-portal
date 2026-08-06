@@ -16,7 +16,6 @@ import {
   formatEgp,
   itemsLabel,
 } from '../../core/format';
-import { PushNotificationService } from '../../core/push/push-notification.service';
 
 @Component({
   selector: 'app-delivery-orders',
@@ -35,12 +34,6 @@ import { PushNotificationService } from '../../core/push/push-notification.servi
           </p>
         </div>
       </header>
-
-      @if (!push.enabled() && push.supported() && tab() === 'active') {
-        <button type="button" class="nudge" (click)="push.enable()">
-          فعّل الإشعارات لتصل تنبيهات الطلبات الجديدة
-        </button>
-      }
 
       @if (error()) {
         <p class="err">{{ error() }}</p>
@@ -226,7 +219,6 @@ import { PushNotificationService } from '../../core/push/push-notification.servi
 export class DeliveryOrdersPage implements OnInit {
   private readonly api = inject(DeliveryOrdersApiService);
   private readonly route = inject(ActivatedRoute);
-  protected readonly push = inject(PushNotificationService);
 
   protected readonly tab = signal<'active' | 'delivered'>('active');
   protected readonly orders = signal<DeliveryOrder[]>([]);

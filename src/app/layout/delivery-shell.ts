@@ -33,9 +33,9 @@ export class DeliveryShell {
             void this.router.navigateByUrl('/inactive');
             return;
           }
-          this.push.listenForPush();
+          void this.push.ensureEnabled();
         },
-        error: () => this.push.listenForPush(),
+        error: () => void this.push.ensureEnabled(),
       });
     });
   }

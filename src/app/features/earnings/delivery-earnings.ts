@@ -20,7 +20,6 @@ import {
   DeliveryShiftsApiService,
 } from '../../core/orders/delivery-shifts-api.service';
 import { formatDateTime12, formatEgp } from '../../core/format';
-import { PushNotificationService } from '../../core/push/push-notification.service';
 
 function formatElapsed(ms: number): string {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
@@ -88,12 +87,6 @@ function formatClock12(iso: string): string {
           <p class="err">{{ shiftError() }}</p>
         }
       </article>
-
-      @if (!push.enabled() && push.supported()) {
-        <button type="button" class="nudge" (click)="push.enable()">
-          فعّل الإشعارات ليصلك تنبيه عند إسناد طلب جديد
-        </button>
-      }
 
       @if (error()) {
         <p class="err">{{ error() }}</p>
@@ -405,7 +398,6 @@ function formatClock12(iso: string): string {
 export class DeliveryEarningsPage implements OnInit {
   private readonly api = inject(DeliveryEarningsApiService);
   private readonly shiftsApi = inject(DeliveryShiftsApiService);
-  protected readonly push = inject(PushNotificationService);
 
   protected readonly data = signal<DeliveryEarnings | null>(null);
   protected readonly loading = signal(true);
