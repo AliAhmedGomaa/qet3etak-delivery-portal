@@ -34,32 +34,30 @@ type PendingAction = 'ship' | 'deliver' | null;
         <p class="muted">جارٍ التحميل…</p>
       } @else if (order(); as o) {
         <header class="hero">
-          <div class="hero__text">
-            <div class="hero__row">
-              <h1 dir="ltr">{{ o.orderNumber }}</h1>
-              <em [attr.data-status]="o.status">{{ statusLabel(o.status) }}</em>
-            </div>
-            <p class="shop">{{ o.shopName }}</p>
+          <div class="hero__row">
+            <strong class="order-no" dir="ltr">{{ o.orderNumber }}</strong>
+            <em [attr.data-status]="o.status">{{ statusLabel(o.status) }}</em>
           </div>
+          <h1>{{ o.shopName }}</h1>
         </header>
 
-        <article class="summary">
-          <div>
+        <article class="panel">
+          <div class="row">
             <span>الإجمالي</span>
             <strong>{{ money(o.total) }}</strong>
           </div>
-          <div>
+          <div class="row">
             <span>الدفع</span>
             <strong>{{ paymentLabel(o.paymentMethod) }}</strong>
           </div>
           @if (o.deliveryFee) {
-            <div>
+            <div class="row">
               <span>أجر التوصيل</span>
               <strong>{{ money(o.deliveryFee) }}</strong>
             </div>
           }
           @if (o.createdAt) {
-            <div>
+            <div class="row">
               <span>تاريخ الطلب</span>
               <strong>{{ whenFull(o.createdAt) }}</strong>
             </div>
@@ -67,8 +65,8 @@ type PendingAction = 'ship' | 'deliver' | null;
         </article>
 
         @if (o.shopAddress || o.shopCity || hasShopCoords(o) || mapsUrl(o)) {
-          <section class="shop-loc">
-            <div class="shop-loc__head">
+          <section class="panel loc">
+            <div class="loc__head">
               <h2>موقع المتجر</h2>
               @if (mapsUrl(o); as url) {
                 <a class="maps" [href]="url" target="_blank" rel="noopener noreferrer">
@@ -77,13 +75,16 @@ type PendingAction = 'ship' | 'deliver' | null;
               }
             </div>
             @if (o.shopCity) {
-              <p><span>المدينة</span>{{ o.shopCity }}</p>
+              <p class="row">
+                <span>المدينة</span>
+                <strong>{{ o.shopCity }}</strong>
+              </p>
             }
             @if (o.shopAddress) {
-              <p><span>العنوان</span>{{ o.shopAddress }}</p>
+              <p class="addr">{{ o.shopAddress }}</p>
             }
             @if (!o.shopCity && !o.shopAddress && mapsUrl(o)) {
-              <p class="shop-loc__hint">اضغط لفتح موقع المتجر في الخرائط</p>
+              <p class="hint">اضغط لفتح موقع المتجر في الخرائط</p>
             }
           </section>
         }
@@ -94,35 +95,26 @@ type PendingAction = 'ship' | 'deliver' | null;
 
         <section class="items">
           <h2>الأصناف <small>({{ o.items.length }})</small></h2>
-          <ul>
+          <ul class="panel items__list">
             @for (line of o.items; track $index) {
               <li>
-                <div class="line">
+                <div class="item__main">
                   <strong>{{ line.title }}</strong>
                   @if (line.sku) {
                     <small dir="ltr">{{ line.sku }}</small>
                   }
                 </div>
-                <span class="qty">×{{ line.quantity }}</span>
-                <em>{{ money(line.lineTotal) }}</em>
+                <div class="item__meta">
+                  <span>×{{ line.quantity }}</span>
+                  <em>{{ money(line.lineTotal) }}</em>
+                </div>
               </li>
             }
           </ul>
         </section>
 
-        <div class="actions">
-          @if (o.status === 'RECEIVED') {
-            <button
-              type="button"
-              class="ship"
-              [disabled]="busy()"
-              (click)="confirmShip()"
-            >
-              {{ busy() ? 'جارٍ التحديث…' : 'بدء الشحن' }}
-            </button>
-          }
-
-          @if (o.status === 'SHIPPED') {
+        @if (o.status === 'SHIPPED') {
+          <section class="panel photo-box">
             <label class="photo">
               <span>صورة إثبات التسليم (مطلوبة)</span>
               <input
@@ -135,27 +127,44 @@ type PendingAction = 'ship' | 'deliver' | null;
             @if (photoPreview()) {
               <img class="preview" [src]="photoPreview()!" alt="معاينة صورة التسليم" />
             }
-            <button
-              type="button"
-              class="deliver"
-              [disabled]="busy() || !photoFile()"
-              (click)="confirmDeliver()"
-            >
-              {{ busy() ? 'جارٍ التأكيد…' : 'تأكيد التسليم بالصورة' }}
-            </button>
-          }
+          </section>
+        }
 
-          @if (o.status === 'DELIVERED') {
-            <p class="done">تم تسليم هذا الطلب</p>
-            @if (o.deliveryPhotoUrl) {
-              <img class="preview" [src]="o.deliveryPhotoUrl" alt="صورة التسليم" />
+        @if (o.status === 'DELIVERED') {
+          <p class="done">تم تسليم هذا الطلب</p>
+          @if (o.deliveryPhotoUrl) {
+            <img class="preview" [src]="o.deliveryPhotoUrl" alt="صورة التسليم" />
+          }
+        }
+
+        @if (actionError()) {
+          <p class="err">{{ actionError() }}</p>
+        }
+
+        @if (o.status === 'RECEIVED' || o.status === 'SHIPPED') {
+          <div class="actions">
+            @if (o.status === 'RECEIVED') {
+              <button
+                type="button"
+                class="cta ship"
+                [disabled]="busy()"
+                (click)="confirmShip()"
+              >
+                {{ busy() ? 'جارٍ التحديث…' : 'بدء الشحن' }}
+              </button>
             }
-          }
-
-          @if (actionError()) {
-            <p class="err">{{ actionError() }}</p>
-          }
-        </div>
+            @if (o.status === 'SHIPPED') {
+              <button
+                type="button"
+                class="cta deliver"
+                [disabled]="busy() || !photoFile()"
+                (click)="confirmDeliver()"
+              >
+                {{ busy() ? 'جارٍ التأكيد…' : 'تأكيد التسليم بالصورة' }}
+              </button>
+            }
+          </div>
+        }
       }
 
       <app-confirm-dialog
@@ -173,78 +182,136 @@ type PendingAction = 'ship' | 'deliver' | null;
   styles: `
     .page {
       display: grid;
-      gap: 0.85rem;
+      gap: 0.75rem;
       color: var(--ink);
       width: min(100%, 28rem);
       margin-inline: auto;
-      padding-bottom: 6rem;
+      padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
     }
     .back {
       color: var(--ink-muted);
       text-decoration: none;
       font-weight: 700;
-      font-size: 0.88rem;
+      font-size: 0.85rem;
       width: fit-content;
+    }
+    .hero {
+      display: grid;
+      gap: 0.3rem;
     }
     .hero__row {
       display: flex;
       align-items: center;
+      justify-content: space-between;
       gap: 0.65rem;
-      flex-wrap: wrap;
     }
-    h1 {
-      margin: 0;
-      font-size: 1.25rem;
-      letter-spacing: 0.01em;
-    }
-    .shop {
-      margin: 0.35rem 0 0;
+    .order-no {
+      font-size: 0.8rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
       color: var(--ink-muted);
-      font-weight: 700;
-      font-size: 0.95rem;
     }
-    .hero__row em {
+    .hero h1 {
+      margin: 0;
+      font-size: 1.2rem;
+      line-height: 1.3;
+      font-weight: 800;
+    }
+    .hero em {
+      flex-shrink: 0;
       font-style: normal;
       font-size: 0.72rem;
       font-weight: 800;
-      padding: 0.28rem 0.6rem;
+      padding: 0.28rem 0.65rem;
       border-radius: 999px;
       background: var(--surface-muted);
       color: var(--ink-muted);
       white-space: nowrap;
     }
-    .hero__row em[data-status='RECEIVED'] {
-      background: color-mix(in srgb, #38bdf8 18%, transparent);
-      color: #7dd3fc;
+    .hero em[data-status='RECEIVED'] {
+      background: color-mix(in srgb, #64748b 18%, transparent);
     }
-    .hero__row em[data-status='SHIPPED'] {
+    .hero em[data-status='SHIPPED'] {
       background: color-mix(in srgb, var(--accent) 18%, transparent);
       color: var(--accent);
     }
-    .hero__row em[data-status='DELIVERED'] {
+    .hero em[data-status='DELIVERED'] {
       background: var(--chip-ok-bg, #dcfce7);
       color: var(--chip-ok-ink, #166534);
     }
-    .summary {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.55rem 0.75rem;
+    .panel {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 0.95rem;
-      padding: 0.85rem 0.95rem;
+      padding: 0.1rem 0.95rem;
     }
-    .summary span {
-      display: block;
-      font-size: 0.7rem;
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.75rem;
+      padding: 0.65rem 0;
+      margin: 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .row:last-child {
+      border-bottom: 0;
+    }
+    .row span {
       color: var(--ink-muted);
+      font-size: 0.8rem;
       font-weight: 700;
-      margin-bottom: 0.15rem;
+      flex-shrink: 0;
     }
-    .summary strong {
-      font-size: 0.92rem;
+    .row strong {
+      font-size: 0.9rem;
       font-weight: 800;
-      word-break: break-word;
+      text-align: end;
+      line-height: 1.35;
+    }
+    .loc {
+      display: grid;
+      gap: 0;
+      padding-bottom: 0.75rem;
+    }
+    .loc__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      padding: 0.7rem 0 0.2rem;
+    }
+    .loc h2 {
+      margin: 0;
+      font-size: 0.92rem;
+    }
+    .addr {
+      margin: 0.2rem 0 0;
+      color: var(--ink);
+      font-weight: 600;
+      line-height: 1.45;
+      font-size: 0.9rem;
+    }
+    .hint {
+      margin: 0.25rem 0 0;
+      color: var(--ink-muted);
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+    .maps {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 2rem;
+      padding: 0 0.7rem;
+      border-radius: 0.6rem;
+      background: #1a73e8;
+      color: #fff;
+      text-decoration: none;
+      font-weight: 800;
+      font-size: 0.78rem;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     .notes {
       margin: 0;
@@ -254,7 +321,7 @@ type PendingAction = 'ship' | 'deliver' | null;
       border-radius: 0.85rem;
       padding: 0.7rem 0.85rem;
       font-weight: 600;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       line-height: 1.45;
     }
     html[data-theme='dark'] .notes {
@@ -262,95 +329,48 @@ type PendingAction = 'ship' | 'deliver' | null;
       color: #fdba74;
       border-color: rgba(253, 186, 116, 0.35);
     }
-    .shop-loc {
+    .items {
       display: grid;
       gap: 0.4rem;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 0.95rem;
-      padding: 0.85rem 0.95rem;
-    }
-    .shop-loc__head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-    }
-    .shop-loc h2 {
-      margin: 0;
-      font-size: 0.95rem;
-    }
-    .shop-loc p {
-      margin: 0;
-      font-weight: 600;
-      line-height: 1.45;
-      font-size: 0.9rem;
-    }
-    .shop-loc span {
-      display: inline-block;
-      min-width: 3.25rem;
-      color: var(--ink-muted);
-      font-size: 0.75rem;
-      font-weight: 700;
-      margin-inline-end: 0.35rem;
-    }
-    .shop-loc__hint {
-      color: var(--ink-muted);
-      font-size: 0.82rem;
-    }
-    .maps {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 2.1rem;
-      padding: 0 0.75rem;
-      border-radius: 0.65rem;
-      background: #1a73e8;
-      color: #fff;
-      text-decoration: none;
-      font-weight: 800;
-      font-size: 0.8rem;
-      white-space: nowrap;
-      flex-shrink: 0;
     }
     .items h2 {
-      margin: 0 0 0.5rem;
-      font-size: 0.95rem;
+      margin: 0;
+      font-size: 0.92rem;
       display: flex;
       align-items: baseline;
-      gap: 0.35rem;
+      gap: 0.3rem;
     }
     .items h2 small {
       color: var(--ink-muted);
       font-weight: 700;
       font-size: 0.78rem;
     }
-    .items ul {
+    .items__list {
       list-style: none;
       margin: 0;
-      padding: 0;
+      padding: 0.05rem 0.85rem;
       display: grid;
-      gap: 0.4rem;
     }
     .items li {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto auto;
-      gap: 0.55rem;
-      align-items: center;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 0.8rem;
-      padding: 0.7rem 0.8rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: start;
+      gap: 0.75rem;
+      padding: 0.7rem 0;
+      border-bottom: 1px solid var(--border);
     }
-    .line {
+    .items li:last-child {
+      border-bottom: 0;
+    }
+    .item__main {
       min-width: 0;
     }
-    .line strong {
+    .item__main strong {
       display: block;
       font-size: 0.9rem;
       line-height: 1.35;
     }
-    .line small {
+    .item__main small {
       display: block;
       color: var(--ink-muted);
       margin-top: 0.15rem;
@@ -358,27 +378,33 @@ type PendingAction = 'ship' | 'deliver' | null;
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .qty {
-      color: var(--ink-muted);
-      font-weight: 800;
-      font-size: 0.85rem;
+    .item__meta {
+      display: grid;
+      justify-items: end;
+      gap: 0.15rem;
+      flex-shrink: 0;
     }
-    .items em {
+    .item__meta span {
+      color: var(--ink-muted);
+      font-weight: 700;
+      font-size: 0.78rem;
+    }
+    .item__meta em {
       font-style: normal;
       font-weight: 800;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       white-space: nowrap;
     }
-    .actions {
+    .photo-box {
       display: grid;
-      gap: 0.65rem;
-      margin-top: 0.25rem;
+      gap: 0.55rem;
+      padding: 0.8rem;
     }
     .photo {
       display: grid;
-      gap: 0.4rem;
+      gap: 0.35rem;
       font-weight: 700;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
     }
     .photo input {
       font: inherit;
@@ -388,32 +414,45 @@ type PendingAction = 'ship' | 'deliver' | null;
       width: 100%;
       max-height: 14rem;
       object-fit: cover;
-      border-radius: 0.85rem;
+      border-radius: 0.75rem;
       border: 1px solid var(--border);
     }
-    .ship,
-    .deliver {
-      position: sticky;
-      bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
-      z-index: 5;
-      min-height: 3rem;
-      width: 100%;
+    .actions {
+      position: fixed;
+      inset-inline: 0;
+      bottom: 0;
+      z-index: 20;
+      padding: 0.7rem var(--page-pad-x, 1rem)
+        calc(0.7rem + 4.25rem + env(safe-area-inset-bottom, 0px));
+      background: linear-gradient(
+        to top,
+        var(--canvas) 55%,
+        color-mix(in srgb, var(--canvas) 70%, transparent)
+      );
+      pointer-events: none;
+    }
+    .cta {
+      pointer-events: auto;
+      display: block;
+      width: min(100%, 28rem);
+      margin-inline: auto;
+      min-height: 2.75rem;
       border: 0;
-      border-radius: 0.9rem;
+      border-radius: 0.8rem;
       background: var(--accent);
       color: #fff;
       font: inherit;
       font-weight: 800;
-      font-size: 1.02rem;
+      font-size: 0.98rem;
       cursor: pointer;
-      box-shadow: 0 8px 24px color-mix(in srgb, var(--accent) 35%, transparent);
+      box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 28%, transparent);
     }
-    .ship {
+    .cta.ship {
       background: #0f766e;
     }
-    .ship:disabled,
-    .deliver:disabled {
-      opacity: 0.65;
+    .cta:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
     }
     .done {
       text-align: center;
@@ -421,19 +460,31 @@ type PendingAction = 'ship' | 'deliver' | null;
       color: var(--chip-ok-ink, #166534);
       background: var(--chip-ok-bg, #dcfce7);
       border-radius: 0.85rem;
-      padding: 0.85rem;
+      padding: 0.8rem;
       margin: 0;
     }
     .err {
       margin: 0;
       background: var(--danger-bg);
       color: var(--danger);
-      padding: 0.75rem;
+      padding: 0.7rem 0.85rem;
       border-radius: 0.75rem;
+      font-weight: 600;
     }
     .muted {
       color: var(--ink-soft);
       text-align: center;
+    }
+    @media (min-width: 900px) {
+      .actions {
+        position: static;
+        padding: 0.15rem 0 0;
+        background: transparent;
+        pointer-events: auto;
+      }
+      .page {
+        padding-bottom: 1.5rem;
+      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

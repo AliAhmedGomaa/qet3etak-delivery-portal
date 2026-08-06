@@ -34,7 +34,6 @@ import { PushNotificationService } from '../../core/push/push-notification.servi
             }}
           </p>
         </div>
-        <button type="button" class="refresh" (click)="load()">تحديث</button>
       </header>
 
       @if (!push.enabled() && push.supported() && tab() === 'active') {
@@ -99,18 +98,6 @@ import { PushNotificationService } from '../../core/push/push-notification.servi
       color: var(--ink-muted);
       font-size: 0.9rem;
       line-height: 1.4;
-    }
-    .refresh {
-      flex-shrink: 0;
-      border: 1.5px solid var(--border);
-      background: var(--surface);
-      color: var(--ink);
-      border-radius: 0.65rem;
-      min-height: 2.4rem;
-      padding: 0 0.85rem;
-      font: inherit;
-      font-weight: 700;
-      cursor: pointer;
     }
     .nudge {
       border: 1.5px dashed color-mix(in srgb, var(--accent) 50%, var(--border));
