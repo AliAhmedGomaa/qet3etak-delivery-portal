@@ -7,7 +7,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
@@ -19,6 +19,7 @@ import {
   DeliveryShift,
   DeliveryShiftsApiService,
 } from '../../core/orders/delivery-shifts-api.service';
+import { formatDateTime12, formatEgp } from '../../core/format';
 import { PushNotificationService } from '../../core/push/push-notification.service';
 
 function formatElapsed(ms: number): string {
@@ -42,7 +43,7 @@ function formatClock12(iso: string): string {
 
 @Component({
   selector: 'app-delivery-earnings',
-  imports: [CurrencyPipe, DatePipe, DecimalPipe, FormsModule, RouterLink],
+  imports: [DecimalPipe, FormsModule, RouterLink],
   template: `
     <section class="page safe-area-page" dir="rtl">
       <header>
@@ -67,7 +68,7 @@ function formatClock12(iso: string): string {
             <span class="shift-meta">
               بدأت الساعة {{ formatClockIn(s.clockInAt) }}
               @if (s.hourlyRate > 0) {
-                · تقديري {{ liveEarn() | currency: 'EGP':'symbol-narrow':'1.2-2' }}
+                · تقديري {{ money(liveEarn()) }}
               }
             </span>
           } @else {
@@ -111,7 +112,7 @@ function formatClock12(iso: string): string {
         <div class="stats">
           <article class="pay">
             <span>أرباح {{ d.month }}</span>
-            <strong>{{ d.monthFeesEarned | currency: 'EGP':'symbol-narrow':'1.2-2' }}</strong>
+            <strong>{{ money(d.monthFeesEarned) }}</strong>
           </article>
           @if (d.feeModel === 'HOURLY') {
             <article>
@@ -129,7 +130,7 @@ function formatClock12(iso: string): string {
             </article>
             <article>
               <span>أتعاب معلّقة</span>
-              <strong>{{ d.pendingFees | currency: 'EGP':'symbol-narrow':'1.0-2' }}</strong>
+              <strong>{{ money(d.pendingFees) }}</strong>
             </article>
           }
           <article>
@@ -142,7 +143,7 @@ function formatClock12(iso: string): string {
           </article>
           <article>
             <span>إجمالي الأرباح</span>
-            <strong>{{ d.lifetimeFeesEarned | currency: 'EGP':'symbol-narrow':'1.0-2' }}</strong>
+            <strong>{{ money(d.lifetimeFeesEarned) }}</strong>
           </article>
         </div>
 
@@ -160,10 +161,10 @@ function formatClock12(iso: string): string {
                       <span>{{ row.shopName }}</span>
                     </div>
                     @if (d.feeModel !== 'HOURLY') {
-                      <em>{{ row.deliveryFee | currency: 'EGP':'symbol-narrow':'1.0-2' }}</em>
+                      <em>{{ money(row.deliveryFee) }}</em>
                     }
                     @if (row.deliveredAt) {
-                      <small>{{ row.deliveredAt | date: 'dd/MM HH:mm' }}</small>
+                      <small>{{ when(row.deliveredAt) }}</small>
                     }
                   </a>
                 </li>
@@ -445,6 +446,14 @@ export class DeliveryEarningsPage implements OnInit {
 
   protected formatClockIn(iso: string): string {
     return formatClock12(iso);
+  }
+
+  protected money(amount: number | null | undefined): string {
+    return formatEgp(amount);
+  }
+
+  protected when(iso: string): string {
+    return formatDateTime12(iso);
   }
 
   protected onMonth(value: string): void {

@@ -5,9 +5,12 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { CurrencyPipe, DatePipe } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { compressImageForUpload } from '../../core/media/compress-image';
+import {
+  formatDateTime12Full,
+  formatEgp,
+} from '../../core/format';
 import {
   DeliveryOrder,
   DeliveryOrdersApiService,
@@ -16,7 +19,7 @@ import {
 
 @Component({
   selector: 'app-delivery-order-detail',
-  imports: [CurrencyPipe, DatePipe, RouterLink],
+  imports: [RouterLink],
   template: `
     <section class="page safe-area-page" dir="rtl">
       <a routerLink="/orders" class="back">← رجوع للطلبات</a>
@@ -38,7 +41,7 @@ import {
         <article class="summary">
           <div>
             <span>الإجمالي</span>
-            <strong>{{ o.total | currency: 'EGP':'symbol-narrow':'1.2-2' }}</strong>
+            <strong>{{ money(o.total) }}</strong>
           </div>
           <div>
             <span>الدفع</span>
@@ -47,13 +50,13 @@ import {
           @if (o.deliveryFee) {
             <div>
               <span>أجر التوصيل</span>
-              <strong>{{ o.deliveryFee | currency: 'EGP':'symbol-narrow':'1.0-2' }}</strong>
+              <strong>{{ money(o.deliveryFee) }}</strong>
             </div>
           }
           @if (o.createdAt) {
             <div>
               <span>تاريخ الطلب</span>
-              <strong>{{ o.createdAt | date: 'dd/MM/yyyy HH:mm' }}</strong>
+              <strong>{{ whenFull(o.createdAt) }}</strong>
             </div>
           }
         </article>
@@ -74,7 +77,7 @@ import {
                   }
                 </div>
                 <span>×{{ line.quantity }}</span>
-                <em>{{ line.lineTotal | currency: 'EGP':'symbol-narrow':'1.0-2' }}</em>
+                <em>{{ money(line.lineTotal) }}</em>
               </li>
             }
           </ul>
@@ -340,6 +343,14 @@ export class DeliveryOrderDetailPage implements OnInit {
     if (method === 'CASH_ON_DELIVERY') return 'دفع عند الاستلام';
     if (method === 'CREDIT') return 'آجل / رصيد';
     return method || '—';
+  }
+
+  protected money(amount: number): string {
+    return formatEgp(amount);
+  }
+
+  protected whenFull(iso: string): string {
+    return formatDateTime12Full(iso);
   }
 
   protected onPhotoSelected(event: Event): void {
