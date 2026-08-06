@@ -20,6 +20,10 @@ export interface DeliveryOrder {
   orderNumber: string;
   shopId: string;
   shopName: string;
+  shopCity?: string;
+  shopAddress?: string;
+  shopLocationLat?: number;
+  shopLocationLng?: number;
   status: OrderStatus;
   paymentMethod: string;
   items: DeliveryOrderItem[];

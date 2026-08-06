@@ -61,6 +61,23 @@ import {
           }
         </article>
 
+        @if (o.shopAddress || o.shopCity || hasShopCoords(o)) {
+          <section class="shop-loc">
+            <h2>موقع المتجر</h2>
+            @if (o.shopCity) {
+              <p><span>المدينة</span> {{ o.shopCity }}</p>
+            }
+            @if (o.shopAddress) {
+              <p><span>العنوان</span> {{ o.shopAddress }}</p>
+            }
+            @if (mapsUrl(o); as url) {
+              <a class="maps" [href]="url" target="_blank" rel="noopener noreferrer">
+                فتح في الخرائط
+              </a>
+            }
+          </section>
+        }
+
         @if (o.notes) {
           <p class="notes">ملاحظة المتجر: {{ o.notes }}</p>
         }
@@ -202,6 +219,44 @@ import {
       border-radius: 0.85rem;
       padding: 0.75rem 0.9rem;
       font-weight: 600;
+    }
+    .shop-loc {
+      display: grid;
+      gap: 0.45rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 1rem;
+      padding: 0.9rem;
+    }
+    .shop-loc h2 {
+      margin: 0;
+      font-size: 1rem;
+    }
+    .shop-loc p {
+      margin: 0;
+      font-weight: 600;
+      line-height: 1.45;
+    }
+    .shop-loc span {
+      display: inline-block;
+      min-width: 3.5rem;
+      color: var(--ink-muted);
+      font-size: 0.78rem;
+      font-weight: 700;
+      margin-inline-end: 0.35rem;
+    }
+    .maps {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 2.65rem;
+      margin-top: 0.25rem;
+      border-radius: 0.75rem;
+      background: #1a73e8;
+      color: #fff;
+      text-decoration: none;
+      font-weight: 800;
+      font-size: 0.95rem;
     }
     html[data-theme='dark'] .notes {
       background: rgba(154, 52, 18, 0.25);
@@ -351,6 +406,27 @@ export class DeliveryOrderDetailPage implements OnInit {
 
   protected whenFull(iso: string): string {
     return formatDateTime12Full(iso);
+  }
+
+  protected hasShopCoords(o: DeliveryOrder): boolean {
+    return (
+      o.shopLocationLat != null &&
+      o.shopLocationLng != null &&
+      Number.isFinite(o.shopLocationLat) &&
+      Number.isFinite(o.shopLocationLng)
+    );
+  }
+
+  /** Prefer lat/lng navigation; fall back to address search. */
+  protected mapsUrl(o: DeliveryOrder): string | null {
+    if (this.hasShopCoords(o)) {
+      return `https://www.google.com/maps/dir/?api=1&destination=${o.shopLocationLat},${o.shopLocationLng}`;
+    }
+    const parts = [o.shopName, o.shopAddress, o.shopCity]
+      .map((x) => (x || '').trim())
+      .filter(Boolean);
+    if (!parts.length) return null;
+    return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(parts.join(', '))}`;
   }
 
   protected onPhotoSelected(event: Event): void {
