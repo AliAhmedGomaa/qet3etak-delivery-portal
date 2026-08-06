@@ -30,6 +30,16 @@ function formatElapsed(ms: number): string {
   return `${pad(h)}:${pad(m)}:${pad(s)}`;
 }
 
+function formatClock12(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  let h = d.getHours();
+  const m = d.getMinutes();
+  const period = h >= 12 ? 'م' : 'ص';
+  h = h % 12 || 12;
+  return `${h}:${String(m).padStart(2, '0')} ${period}`;
+}
+
 @Component({
   selector: 'app-delivery-earnings',
   imports: [CurrencyPipe, DatePipe, DecimalPipe, FormsModule, RouterLink],
@@ -55,7 +65,7 @@ function formatElapsed(ms: number): string {
               <strong class="timer-value" dir="ltr">{{ workedLabel() }}</strong>
             </div>
             <span class="shift-meta">
-              بدأت الساعة {{ s.clockInAt | date: 'HH:mm' }}
+              بدأت الساعة {{ formatClockIn(s.clockInAt) }}
               @if (s.hourlyRate > 0) {
                 · تقديري {{ liveEarn() | currency: 'EGP':'symbol-narrow':'1.2-2' }}
               }
@@ -431,6 +441,10 @@ export class DeliveryEarningsPage implements OnInit {
   ngOnInit(): void {
     this.load();
     this.loadShift();
+  }
+
+  protected formatClockIn(iso: string): string {
+    return formatClock12(iso);
   }
 
   protected onMonth(value: string): void {
