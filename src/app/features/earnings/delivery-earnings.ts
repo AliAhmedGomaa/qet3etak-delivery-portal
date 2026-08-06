@@ -2,6 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   OnInit,
+  computed,
+  effect,
   inject,
   signal,
 } from '@angular/core';
@@ -19,6 +21,15 @@ import {
 } from '../../core/orders/delivery-shifts-api.service';
 import { PushNotificationService } from '../../core/push/push-notification.service';
 
+function formatElapsed(ms: number): string {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(h)}:${pad(m)}:${pad(s)}`;
+}
+
 @Component({
   selector: 'app-delivery-earnings',
   imports: [CurrencyPipe, DatePipe, DecimalPipe, FormsModule, RouterLink],
@@ -35,16 +46,23 @@ import { PushNotificationService } from '../../core/push/push-notification.servi
         </label>
       </header>
 
-      <article class="shift">
-        <div>
+      <article class="shift" [class.on]="!!activeShift()">
+        <div class="shift-info">
           <strong>تسجيل الحضور</strong>
-          <span>
-            @if (activeShift(); as s) {
+          @if (activeShift(); as s) {
+            <div class="timer" aria-live="polite">
+              <span class="timer-label">وقت العمل الآن</span>
+              <strong class="timer-value" dir="ltr">{{ workedLabel() }}</strong>
+            </div>
+            <span class="shift-meta">
               بدأت الساعة {{ s.clockInAt | date: 'HH:mm' }}
-            } @else {
-              سجّل دخولك من موقع العمل لبدء احتساب الساعات
-            }
-          </span>
+              @if (s.hourlyRate > 0) {
+                · تقديري {{ liveEarn() | currency: 'EGP':'symbol-narrow':'1.2-2' }}
+              }
+            </span>
+          } @else {
+            <span>سجّل دخولك من موقع العمل لبدء احتساب الساعات</span>
+          }
         </div>
         <button type="button" [disabled]="shiftBusy()" (click)="toggleShift()">
           {{
@@ -193,12 +211,40 @@ import { PushNotificationService } from '../../core/push/push-notification.servi
       gap: 0.65rem;
       align-items: center;
     }
-    .shift strong {
-      display: block;
+    .shift.on {
+      border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+      background: linear-gradient(145deg, var(--accent-soft), var(--surface));
     }
-    .shift span {
+    .shift-info {
+      display: grid;
+      gap: 0.35rem;
+      min-width: 0;
+    }
+    .shift-info > strong {
+      display: block;
+      font-size: 0.9rem;
+    }
+    .shift-info > span,
+    .shift-meta {
       color: var(--ink-muted);
       font-size: 0.85rem;
+    }
+    .timer {
+      display: grid;
+      gap: 0.15rem;
+    }
+    .timer-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--ink-muted);
+    }
+    .timer-value {
+      font-size: 1.85rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.04em;
+      color: var(--ink);
+      line-height: 1.1;
     }
     .shift button {
       min-height: 2.6rem;
@@ -210,6 +256,7 @@ import { PushNotificationService } from '../../core/push/push-notification.servi
       font: inherit;
       font-weight: 800;
       cursor: pointer;
+      align-self: center;
     }
     .shift button:disabled {
       opacity: 0.65;
@@ -356,6 +403,30 @@ export class DeliveryEarningsPage implements OnInit {
   protected readonly activeShift = signal<DeliveryShift | null>(null);
   protected readonly shiftBusy = signal(false);
   protected readonly shiftError = signal<string | null>(null);
+  private readonly nowTick = signal(Date.now());
+
+  protected readonly workedLabel = computed(() => {
+    const shift = this.activeShift();
+    if (!shift) return '00:00:00';
+    return formatElapsed(this.nowTick() - new Date(shift.clockInAt).getTime());
+  });
+
+  protected readonly liveEarn = computed(() => {
+    const shift = this.activeShift();
+    if (!shift || !(shift.hourlyRate > 0)) return 0;
+    const hours =
+      Math.max(0, this.nowTick() - new Date(shift.clockInAt).getTime()) / 3_600_000;
+    return Math.round(hours * shift.hourlyRate * 100) / 100;
+  });
+
+  constructor() {
+    effect((onCleanup) => {
+      if (!this.activeShift()) return;
+      this.nowTick.set(Date.now());
+      const id = setInterval(() => this.nowTick.set(Date.now()), 1000);
+      onCleanup(() => clearInterval(id));
+    });
+  }
 
   ngOnInit(): void {
     this.load();
