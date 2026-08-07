@@ -72,7 +72,8 @@ import {
   `,
   styles: `
     .page {
-      display: grid;
+      display: flex;
+      flex-direction: column;
       gap: 1rem;
       color: var(--ink);
       width: 100%;
