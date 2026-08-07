@@ -19,7 +19,7 @@ import {
 } from '../../core/orders/delivery-orders-api.service';
 import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
 
-type PendingAction = 'ship' | 'deliver' | null;
+type PendingAction = 'ship' | 'deliver' | 'replace-photo' | null;
 
 @Component({
   selector: 'app-delivery-order-detail',
@@ -155,8 +155,63 @@ type PendingAction = 'ship' | 'deliver' | null;
 
         @if (o.status === 'DELIVERED') {
           <p class="done">تم تسليم هذا الطلب</p>
-          @if (photoUrl(o); as src) {
-            <img class="preview" [src]="src" alt="صورة التسليم" />
+          @if (showStoredPhoto(o)) {
+            <img
+              class="preview"
+              [src]="photoUrl(o)"
+              alt="صورة التسليم"
+              (error)="onStoredPhotoError()"
+            />
+          } @else {
+            <p class="photo-missing">
+              صورة التسليم غير متاحة (نسخة قديمة من السيرفر). أعد رفع صورة إثبات.
+            </p>
+            <section class="panel photo-box">
+              <h2 class="photo-box__title">إعادة رفع صورة التسليم <em>*</em></h2>
+              <label class="photo-pick" [class.photo-pick--filled]="!!photoPreview()">
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  (change)="onPhotoSelected($event)"
+                />
+                @if (photoPreview(); as src) {
+                  <img class="photo-pick__thumb" [src]="src" alt="معاينة صورة التسليم" />
+                  <span class="photo-pick__meta">
+                    <strong>{{ photoFile()?.name || 'صورة التسليم' }}</strong>
+                    <small>اضغط لتغيير الصورة</small>
+                  </span>
+                } @else {
+                  <span class="photo-pick__icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none">
+                      <path
+                        d="M4 8.5A2.5 2.5 0 016.5 6h1.1l.7-1.4A1.5 1.5 0 019.6 3.8h4.8a1.5 1.5 0 011.3.8L16.4 6h1.1A2.5 2.5 0 0120 8.5v9A2.5 2.5 0 0117.5 20h-11A2.5 2.5 0 014 17.5v-9z"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                      />
+                      <circle cx="12" cy="13" r="3.2" stroke="currentColor" stroke-width="1.6" />
+                    </svg>
+                  </span>
+                  <span class="photo-pick__meta">
+                    <strong>التقط أو اختر صورة</strong>
+                    <small>ستُحفظ بشكل دائم هذه المرة</small>
+                  </span>
+                }
+              </label>
+              @if (photoPreview(); as src) {
+                <img class="preview" [src]="src" alt="معاينة صورة التسليم" />
+              }
+            </section>
+            <div class="actions actions--static">
+              <button
+                type="button"
+                class="cta deliver"
+                [disabled]="busy() || !photoFile()"
+                (click)="confirmReplacePhoto()"
+              >
+                {{ busy() ? 'جارٍ الرفع…' : 'حفظ صورة التسليم' }}
+              </button>
+            </div>
           }
         }
 
@@ -563,6 +618,25 @@ type PendingAction = 'ship' | 'deliver' | null;
       padding: 0.8rem;
       margin: 0;
     }
+    .photo-missing {
+      margin: 0;
+      padding: 0.75rem 0.9rem;
+      border-radius: 0.85rem;
+      background: var(--danger-bg);
+      color: var(--danger);
+      font-weight: 700;
+      font-size: 0.88rem;
+      line-height: 1.45;
+    }
+    .actions--static {
+      position: static;
+      padding: 0;
+      background: transparent;
+      pointer-events: auto;
+    }
+    .actions--static .cta {
+      width: 100%;
+    }
     .err {
       margin: 0;
       background: var(--danger-bg);
@@ -602,14 +676,19 @@ export class DeliveryOrderDetailPage implements OnInit {
   protected readonly photoFile = signal<File | null>(null);
   protected readonly photoPreview = signal<string | null>(null);
   protected readonly pendingAction = signal<PendingAction>(null);
+  protected readonly storedPhotoBroken = signal(false);
 
   protected pendingTitle(): string {
+    if (this.pendingAction() === 'replace-photo') return 'حفظ صورة التسليم';
     return this.pendingAction() === 'deliver' ? 'تأكيد التسليم' : 'تأكيد الشحن';
   }
 
   protected pendingMessage(): string {
     const o = this.order();
     if (!o) return '';
+    if (this.pendingAction() === 'replace-photo') {
+      return `حفظ صورة إثبات التسليم للطلب ${o.orderNumber}؟`;
+    }
     if (this.pendingAction() === 'deliver') {
       return `تأكيد تسليم الطلب ${o.orderNumber} مع الصورة؟`;
     }
@@ -617,10 +696,12 @@ export class DeliveryOrderDetailPage implements OnInit {
   }
 
   protected pendingConfirmLabel(): string {
+    if (this.pendingAction() === 'replace-photo') return 'حفظ الصورة';
     return this.pendingAction() === 'deliver' ? 'تأكيد التسليم' : 'بدء الشحن';
   }
 
   protected pendingBusyLabel(): string {
+    if (this.pendingAction() === 'replace-photo') return 'جارٍ الرفع…';
     return this.pendingAction() === 'deliver' ? 'جارٍ التأكيد…' : 'جارٍ التحديث…';
   }
 
@@ -638,6 +719,7 @@ export class DeliveryOrderDetailPage implements OnInit {
     this.api.get(id).subscribe({
       next: (o) => {
         this.order.set(o);
+        this.storedPhotoBroken.set(this.isLikelyLostDiskPhoto(o.deliveryPhotoUrl));
         this.loading.set(false);
       },
       error: () => {
@@ -663,6 +745,24 @@ export class DeliveryOrderDetailPage implements OnInit {
 
   protected photoUrl(o: DeliveryOrder): string {
     return resolveMediaUrl(o.deliveryPhotoUrl);
+  }
+
+  /** Hide broken legacy /uploads proofs that never survived Vercel /tmp. */
+  protected showStoredPhoto(o: DeliveryOrder): boolean {
+    const url = this.photoUrl(o);
+    if (!url || this.storedPhotoBroken()) return false;
+    return true;
+  }
+
+  protected onStoredPhotoError(): void {
+    this.storedPhotoBroken.set(true);
+  }
+
+  /** Old deliveries stored a path under /uploads — those files are gone on Vercel. */
+  private isLikelyLostDiskPhoto(url?: string | null): boolean {
+    const value = (url || '').trim();
+    if (!value || value.startsWith('data:')) return false;
+    return /delivery-proof-/i.test(value) && /\/uploads\//i.test(value);
   }
 
   protected whenFull(iso: string): string {
@@ -711,6 +811,13 @@ export class DeliveryOrderDetailPage implements OnInit {
     this.pendingAction.set('deliver');
   }
 
+  protected confirmReplacePhoto(): void {
+    const o = this.order();
+    const file = this.photoFile();
+    if (!o || !file || this.busy()) return;
+    this.pendingAction.set('replace-photo');
+  }
+
   protected onConfirmAction(): void {
     const action = this.pendingAction();
     if (action === 'ship') {
@@ -719,6 +826,10 @@ export class DeliveryOrderDetailPage implements OnInit {
     }
     if (action === 'deliver') {
       void this.runDeliver();
+      return;
+    }
+    if (action === 'replace-photo') {
+      void this.runReplacePhoto();
     }
   }
 
@@ -752,14 +863,48 @@ export class DeliveryOrderDetailPage implements OnInit {
       this.api.markDelivered(o.id, compressed).subscribe({
         next: (updated) => {
           this.order.set(updated);
+          this.storedPhotoBroken.set(false);
           this.busy.set(false);
           this.pendingAction.set(null);
           this.photoFile.set(null);
+          if (this.photoPreview()) URL.revokeObjectURL(this.photoPreview()!);
+          this.photoPreview.set(null);
         },
         error: (err: { error?: { message?: string } }) => {
           this.busy.set(false);
           this.pendingAction.set(null);
           this.actionError.set(err.error?.message || 'تعذر تأكيد التسليم');
+        },
+      });
+    } catch {
+      this.busy.set(false);
+      this.pendingAction.set(null);
+      this.actionError.set('تعذر تجهيز الصورة');
+    }
+  }
+
+  private async runReplacePhoto(): Promise<void> {
+    const o = this.order();
+    const file = this.photoFile();
+    if (!o || !file || this.busy()) return;
+    this.busy.set(true);
+    this.actionError.set(null);
+    try {
+      const compressed = await compressImageForUpload(file);
+      this.api.updateDeliveryPhoto(o.id, compressed).subscribe({
+        next: (updated) => {
+          this.order.set(updated);
+          this.storedPhotoBroken.set(false);
+          this.busy.set(false);
+          this.pendingAction.set(null);
+          this.photoFile.set(null);
+          if (this.photoPreview()) URL.revokeObjectURL(this.photoPreview()!);
+          this.photoPreview.set(null);
+        },
+        error: (err: { error?: { message?: string } }) => {
+          this.busy.set(false);
+          this.pendingAction.set(null);
+          this.actionError.set(err.error?.message || 'تعذر حفظ صورة التسليم');
         },
       });
     } catch {

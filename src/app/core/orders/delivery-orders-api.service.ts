@@ -80,4 +80,13 @@ export class DeliveryOrdersApiService {
     if (note?.trim()) form.append('note', note.trim());
     return this.http.patch<DeliveryOrder>(`${this.base}/${id}/deliver`, form);
   }
+
+  updateDeliveryPhoto(id: string, photo: File): Observable<DeliveryOrder> {
+    const form = new FormData();
+    form.append('photo', photo);
+    return this.http.patch<DeliveryOrder>(
+      `${this.base}/${id}/delivery-photo`,
+      form,
+    );
+  }
 }
