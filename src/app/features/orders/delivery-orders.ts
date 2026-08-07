@@ -75,6 +75,7 @@ import {
       display: grid;
       gap: 1rem;
       color: var(--ink);
+      width: 100%;
     }
     header {
       display: flex;
@@ -211,6 +212,15 @@ import {
     @media (min-width: 1100px) {
       .list {
         grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.9rem;
+      }
+    }
+    @media (min-width: 1280px) {
+      .list {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .card {
+        padding: 1.1rem 1.15rem;
       }
     }
   `,

@@ -236,8 +236,8 @@
   }
 
   .shell__main {
-    width: min(960px, 100%);
+    width: min(1280px, 100%);
     margin-inline: auto;
-    padding: 1.5rem clamp(1.25rem, 3vw, 2rem) 2.5rem;
+    padding: 1.5rem clamp(1.25rem, 3vw, 2.5rem) 2.5rem;
   }
 }

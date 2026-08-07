@@ -7,6 +7,7 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { compressImageForUpload } from '../../core/media/compress-image';
+import { resolveMediaUrl } from '../../core/media/media-url';
 import {
   formatDateTime12Full,
   formatEgp,
@@ -25,7 +26,7 @@ type PendingAction = 'ship' | 'deliver' | null;
   imports: [RouterLink, ConfirmDialog],
   template: `
     <section class="page safe-area-page" dir="rtl">
-      <a routerLink="/orders" class="back">← رجوع للطلبات</a>
+      <a routerLink="/orders" class="back">→ رجوع للطلبات</a>
 
       @if (error()) {
         <p class="err">{{ error() }}</p>
@@ -115,25 +116,47 @@ type PendingAction = 'ship' | 'deliver' | null;
 
         @if (o.status === 'SHIPPED') {
           <section class="panel photo-box">
-            <label class="photo">
-              <span>صورة إثبات التسليم (مطلوبة)</span>
+            <h2 class="photo-box__title">صورة إثبات التسليم <em>*</em></h2>
+            <label class="photo-pick" [class.photo-pick--filled]="!!photoPreview()">
               <input
                 type="file"
                 accept="image/*"
                 capture="environment"
                 (change)="onPhotoSelected($event)"
               />
+              @if (photoPreview(); as src) {
+                <img class="photo-pick__thumb" [src]="src" alt="معاينة صورة التسليم" />
+                <span class="photo-pick__meta">
+                  <strong>{{ photoFile()?.name || 'صورة التسليم' }}</strong>
+                  <small>اضغط لتغيير الصورة</small>
+                </span>
+              } @else {
+                <span class="photo-pick__icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none">
+                    <path
+                      d="M4 8.5A2.5 2.5 0 016.5 6h1.1l.7-1.4A1.5 1.5 0 019.6 3.8h4.8a1.5 1.5 0 011.3.8L16.4 6h1.1A2.5 2.5 0 0120 8.5v9A2.5 2.5 0 0117.5 20h-11A2.5 2.5 0 014 17.5v-9z"
+                      stroke="currentColor"
+                      stroke-width="1.6"
+                    />
+                    <circle cx="12" cy="13" r="3.2" stroke="currentColor" stroke-width="1.6" />
+                  </svg>
+                </span>
+                <span class="photo-pick__meta">
+                  <strong>التقط أو اختر صورة</strong>
+                  <small>صورة واضحة لمكان التسليم</small>
+                </span>
+              }
             </label>
-            @if (photoPreview()) {
-              <img class="preview" [src]="photoPreview()!" alt="معاينة صورة التسليم" />
+            @if (photoPreview(); as src) {
+              <img class="preview" [src]="src" alt="معاينة صورة التسليم" />
             }
           </section>
         }
 
         @if (o.status === 'DELIVERED') {
           <p class="done">تم تسليم هذا الطلب</p>
-          @if (o.deliveryPhotoUrl) {
-            <img class="preview" [src]="o.deliveryPhotoUrl" alt="صورة التسليم" />
+          @if (photoUrl(o); as src) {
+            <img class="preview" [src]="src" alt="صورة التسليم" />
           }
         }
 
@@ -397,18 +420,95 @@ type PendingAction = 'ship' | 'deliver' | null;
     }
     .photo-box {
       display: grid;
-      gap: 0.55rem;
-      padding: 0.8rem;
+      gap: 0.65rem;
+      padding: 0.9rem;
     }
-    .photo {
+    .photo-box__title {
+      margin: 0;
+      font-size: 0.9rem;
+      font-weight: 800;
+    }
+    .photo-box__title em {
+      font-style: normal;
+      color: var(--danger);
+    }
+    .photo-pick {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      min-height: 5.25rem;
+      padding: 0.85rem 1rem;
+      border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, var(--border));
+      border-radius: 0.9rem;
+      background: var(--accent-soft);
+      cursor: pointer;
+      transition:
+        border-color 0.15s ease,
+        background 0.15s ease,
+        box-shadow 0.15s ease;
+    }
+    .photo-pick:hover {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent-soft) 70%, var(--surface));
+    }
+    .photo-pick:focus-within {
+      outline: none;
+      border-style: solid;
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+    }
+    .photo-pick--filled {
+      border-style: solid;
+      border-color: var(--border);
+      background: var(--surface);
+    }
+    .photo-pick input {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      font-size: 0;
+    }
+    .photo-pick__icon {
+      flex-shrink: 0;
       display: grid;
-      gap: 0.35rem;
-      font-weight: 700;
-      font-size: 0.86rem;
+      place-items: center;
+      width: 2.85rem;
+      height: 2.85rem;
+      border-radius: 0.85rem;
+      background: var(--surface);
+      color: var(--accent);
+      border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
     }
-    .photo input {
-      font: inherit;
-      max-width: 100%;
+    .photo-pick__icon svg {
+      width: 1.35rem;
+      height: 1.35rem;
+    }
+    .photo-pick__thumb {
+      flex-shrink: 0;
+      width: 3.5rem;
+      height: 3.5rem;
+      object-fit: cover;
+      border-radius: 0.7rem;
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+    }
+    .photo-pick__meta {
+      display: grid;
+      gap: 0.15rem;
+      min-width: 0;
+    }
+    .photo-pick__meta strong {
+      font-size: 0.92rem;
+      font-weight: 800;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .photo-pick__meta small {
+      color: var(--ink-muted);
+      font-size: 0.78rem;
+      font-weight: 600;
     }
     .preview {
       width: 100%;
@@ -559,6 +659,10 @@ export class DeliveryOrderDetailPage implements OnInit {
 
   protected money(amount: number): string {
     return formatEgp(amount);
+  }
+
+  protected photoUrl(o: DeliveryOrder): string {
+    return resolveMediaUrl(o.deliveryPhotoUrl);
   }
 
   protected whenFull(iso: string): string {
